@@ -1,0 +1,1364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vlog Pipeline</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎬</text></svg>">
+<style>
+  :root {
+    --bg-primary: #0a0a0f;
+    --bg-card: #12121a;
+    --bg-card-hover: #1a1a25;
+    --bg-elevated: #1e1e2a;
+    --border: #2a2a3a;
+    --border-subtle: #1e1e2e;
+    --text-primary: #eaeaf0;
+    --text-secondary: #8888a0;
+    --text-muted: #5a5a70;
+    --accent: #6366f1;
+    --accent-soft: rgba(99, 102, 241, 0.12);
+    --green: #22c55e;
+    --green-soft: rgba(34, 197, 94, 0.12);
+    --red: #ef4444;
+    --red-soft: rgba(239, 68, 68, 0.12);
+    --amber: #f59e0b;
+    --amber-soft: rgba(245, 158, 11, 0.12);
+    --cyan: #06b6d4;
+    --radius: 10px;
+    --radius-sm: 6px;
+    --shadow: 0 1px 3px rgba(0,0,0,0.3), 0 1px 2px rgba(0,0,0,0.2);
+    --font-mono: 'JetBrains Mono', 'Cascadia Code', 'Fira Code', monospace;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+
+  /* ── Layout ─────────────────────────────── */
+  .shell {
+    display: flex;
+    min-height: 100vh;
+  }
+
+  .sidebar {
+    width: 220px;
+    background: var(--bg-card);
+    border-right: 1px solid var(--border-subtle);
+    padding: 24px 0;
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    z-index: 50;
+  }
+
+  .sidebar .logo {
+    padding: 0 20px;
+    margin-bottom: 32px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .sidebar .logo span {
+    font-size: 1.1rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    background: linear-gradient(135deg, #6366f1, #a78bfa);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .sidebar nav {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0 8px;
+  }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    color: var(--text-secondary);
+    font-size: 0.875rem;
+    font-weight: 500;
+    transition: all 0.15s;
+    border: none;
+    background: none;
+    width: 100%;
+    text-align: left;
+  }
+
+  .nav-item:hover {
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+  }
+
+  .nav-item.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .nav-item svg {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+  }
+
+  .sidebar-footer {
+    padding: 16px 20px;
+    border-top: 1px solid var(--border-subtle);
+    font-size: 0.75rem;
+    color: var(--text-muted);
+  }
+
+  .main {
+    flex: 1;
+    margin-left: 220px;
+    padding: 28px 32px;
+    max-width: 1400px;
+  }
+
+  .page-header {
+    margin-bottom: 24px;
+  }
+
+  .page-header h1 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .page-header p {
+    color: var(--text-secondary);
+    font-size: 0.875rem;
+    margin-top: 4px;
+  }
+
+  /* ── Cards ──────────────────────────────── */
+  .grid { display: grid; gap: 16px; }
+  .grid-2 { grid-template-columns: repeat(2, 1fr); }
+  .grid-3 { grid-template-columns: repeat(3, 1fr); }
+  .grid-4 { grid-template-columns: repeat(4, 1fr); }
+
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius);
+    padding: 20px;
+    transition: border-color 0.15s;
+  }
+
+  .card:hover {
+    border-color: var(--border);
+  }
+
+  .card-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    margin-bottom: 12px;
+  }
+
+  .stat-value {
+    font-size: 2rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+  }
+
+  .stat-sub {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    margin-top: 4px;
+  }
+
+  /* ── Badges ─────────────────────────────── */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .badge-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+  }
+
+  .badge.idle { background: var(--green-soft); color: var(--green); }
+  .badge.idle .badge-dot { background: var(--green); }
+  .badge.running { background: var(--accent-soft); color: var(--accent); }
+  .badge.running .badge-dot { background: var(--accent); animation: pulse 1.5s infinite; }
+  .badge.done { background: var(--green-soft); color: var(--green); }
+  .badge.done .badge-dot { background: var(--green); }
+  .badge.failed { background: var(--red-soft); color: var(--red); }
+  .badge.failed .badge-dot { background: var(--red); }
+  .badge.partial { background: var(--bg-elevated); color: var(--text-muted); }
+  .badge.partial .badge-dot { background: var(--text-muted); }
+  .badge.generating { background: var(--amber-soft); color: var(--amber); }
+  .badge.generating .badge-dot { background: var(--amber); animation: pulse 1.5s infinite; }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  /* ── Rows / lists ───────────────────────── */
+  .row-list .row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border-subtle);
+    font-size: 0.875rem;
+  }
+
+  .row-list .row:last-child { border-bottom: none; }
+  .row-label { color: var(--text-secondary); }
+
+  /* ── Buttons ────────────────────────────── */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 16px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    font-size: 0.8rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .btn:hover { background: var(--bg-card-hover); border-color: var(--text-muted); }
+
+  .btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .btn-primary:hover { background: #5558e6; }
+
+  .btn-success {
+    background: var(--green-soft);
+    border-color: rgba(34,197,94,0.3);
+    color: var(--green);
+  }
+  .btn-success:hover { background: rgba(34,197,94,0.2); }
+
+  .btn-danger {
+    background: var(--red-soft);
+    border-color: rgba(239,68,68,0.3);
+    color: var(--red);
+  }
+  .btn-danger:hover { background: rgba(239,68,68,0.2); }
+
+  .btn-warn {
+    background: var(--amber-soft);
+    border-color: rgba(245,158,11,0.3);
+    color: var(--amber);
+  }
+  .btn-warn:hover { background: rgba(245,158,11,0.2); }
+
+  .btn-group { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  /* ── Disk bar ───────────────────────────── */
+  .disk-bar-bg {
+    height: 6px;
+    background: var(--bg-elevated);
+    border-radius: 3px;
+    margin-top: 10px;
+    overflow: hidden;
+  }
+
+  .disk-bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    background: var(--accent);
+    transition: width 0.5s ease;
+  }
+
+  /* ── Progress bar ──────────────────────── */
+  .progress-bar-bg {
+    height: 8px;
+    background: var(--bg-elevated);
+    border-radius: 4px;
+    margin-top: 10px;
+    overflow: hidden;
+  }
+
+  .progress-bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    background: var(--accent);
+    transition: width 0.5s ease;
+  }
+
+  /* ── Episodes table ─────────────────────── */
+  .ep-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.84rem;
+  }
+
+  .ep-table th {
+    text-align: left;
+    padding: 8px 12px;
+    color: var(--text-muted);
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .ep-table td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .ep-table tr:last-child td { border-bottom: none; }
+  .ep-table tr:hover td { background: var(--bg-elevated); }
+  .ep-table tr.clickable { cursor: pointer; }
+
+  /* ── Logs ────────────────────────────────── */
+  .log-box {
+    background: var(--bg-primary);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius);
+    padding: 16px;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    line-height: 1.7;
+    max-height: 600px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-all;
+    color: var(--text-secondary);
+  }
+
+  .log-box::-webkit-scrollbar { width: 6px; }
+  .log-box::-webkit-scrollbar-track { background: transparent; }
+  .log-box::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* ── Select ─────────────────────────────── */
+  select {
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+    padding: 7px 12px;
+    border-radius: var(--radius-sm);
+    font-size: 0.84rem;
+    cursor: pointer;
+  }
+
+  select:focus { outline: none; border-color: var(--accent); }
+
+  /* ── Episode expand detail ─────────────── */
+  .ep-detail {
+    display: none;
+    padding: 12px;
+    background: var(--bg-primary);
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .ep-detail.show { display: block; }
+
+  .ep-media-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .ep-media-grid img,
+  .ep-media-grid video {
+    width: 100%;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .ep-media-grid video { background: #000; }
+
+  .ep-media-item {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    text-align: center;
+  }
+
+  .ep-media-item a {
+    color: var(--accent);
+    text-decoration: none;
+    font-size: 0.7rem;
+  }
+
+  .ep-media-item a:hover { text-decoration: underline; }
+
+  /* ── Modal ──────────────────────────────── */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.92);
+    display: none;
+    justify-content: center;
+    align-items: center;
+    z-index: 200;
+    cursor: pointer;
+    backdrop-filter: blur(4px);
+  }
+
+  .modal-overlay.show { display: flex; }
+
+  .modal-overlay img {
+    max-width: 92%;
+    max-height: 92%;
+    border-radius: var(--radius);
+    box-shadow: 0 25px 50px rgba(0, 0, 0, 0.5);
+  }
+
+  /* ── Empty / loading states ─────────────── */
+  .empty {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+  }
+
+  .empty svg {
+    width: 48px;
+    height: 48px;
+    margin-bottom: 12px;
+    opacity: 0.3;
+  }
+
+  .spinner {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.6s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Pages ──────────────────────────────── */
+  .page { display: none; }
+  .page.active { display: block; animation: fadeIn 0.15s ease; }
+  #page-logs.active { display: flex; }
+
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  /* ── Responsive ─────────────────────────── */
+  @media (max-width: 900px) {
+    .sidebar { display: none; }
+    .main { margin-left: 0; padding: 16px; }
+    .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 1100px) {
+    .grid-4 { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<div class="shell">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="logo">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="url(#grad)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <defs><linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#6366f1"/><stop offset="100%" stop-color="#a78bfa"/></linearGradient></defs>
+        <polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
+      </svg>
+      <span>Vlog Pipeline</span>
+    </div>
+
+    <nav>
+      <button class="nav-item active" data-page="overview">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+        Overview
+      </button>
+      <button class="nav-item" data-page="mirofish">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12s1.5-3 6-3 6 3 6 3-1.5 3-6 3-6-3-6-3z"/><path d="M18 12c1.5 1 3 .5 4-1"/><path d="M2 11c1-.5 2-1 2-3"/><circle cx="10" cy="11.5" r="0.8" fill="currentColor"/></svg>
+        MiroFish
+      </button>
+      <button class="nav-item" data-page="scriptgen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+        Scriptgen
+      </button>
+      <button class="nav-item" data-page="logs">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        Logs
+      </button>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div id="sidebar-time" style="color:var(--text-secondary);font-weight:500;"></div>
+      <div style="margin-top:4px;">Pipeline Dashboard</div>
+    </div>
+  </aside>
+
+  <!-- Main content -->
+  <main class="main">
+
+    <!-- ═══ OVERVIEW ═══ -->
+    <div id="page-overview" class="page active">
+      <div class="page-header">
+        <h1>Overview</h1>
+        <p>Generation status and recent episodes</p>
+      </div>
+
+      <!-- Status + Disk + Quick Stats -->
+      <div class="grid grid-3" style="margin-bottom:16px;">
+        <div class="card">
+          <div class="card-label">Status</div>
+          <div id="ov-status">
+            <span class="badge idle"><span class="badge-dot"></span>Idle</span>
+          </div>
+          <div id="ov-run-info" style="margin-top:10px;font-size:0.84rem;color:var(--text-secondary);"></div>
+          <div id="ov-progress" style="margin-top:6px;"></div>
+        </div>
+        <div class="card">
+          <div class="card-label">Disk Usage</div>
+          <div id="ov-disk"><span class="spinner"></span></div>
+        </div>
+        <div class="card">
+          <div class="card-label">Quick Stats</div>
+          <div id="ov-stats"><span class="spinner"></span></div>
+        </div>
+      </div>
+
+      <!-- Recent episodes table -->
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <div class="card-label" style="margin-bottom:0;">Recent Episodes</div>
+          <button class="btn" onclick="loadOverview()" style="padding:4px 10px;font-size:0.75rem;">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            Refresh
+          </button>
+        </div>
+        <div id="ov-episodes"></div>
+      </div>
+    </div>
+
+    <!-- ═══ MIROFISH ═══ -->
+    <div id="page-mirofish" class="page">
+      <div class="page-header">
+        <h1>MiroFish</h1>
+        <p>Upload manifest and run video generation</p>
+      </div>
+
+      <!-- Upload area -->
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-label">Upload Data</div>
+        <p style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:10px;">Select manifest (required) + simulation JSON (optional)</p>
+        <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:12px;">
+          <div>
+            <label style="font-size:0.72rem;color:var(--text-muted);display:block;margin-bottom:4px;">Simulation JSON (optional)</label>
+            <input type="file" id="mf-upload-sim" accept=".json" style="font-size:0.8rem;color:var(--text-secondary);">
+          </div>
+          <div>
+            <label style="font-size:0.72rem;color:var(--text-muted);display:block;margin-bottom:4px;">Manifest</label>
+            <input type="file" id="mf-upload-manifest" accept=".json" style="font-size:0.8rem;color:var(--text-secondary);">
+          </div>
+        </div>
+        <button class="btn btn-primary" onclick="mfUploadBundle()">Upload</button>
+        <span id="mf-upload-status" style="font-size:0.75rem;color:var(--text-muted);margin-left:8px;"></span>
+      </div>
+
+      <!-- Run controls -->
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-label">Run Controls</div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:8px 0 14px;">
+          <div>
+            <label style="font-size:0.72rem;color:var(--text-muted);display:block;margin-bottom:2px;">Manifest</label>
+            <select id="mf-manifest" style="background:var(--bg-elevated);color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-sm);padding:5px 10px;font-size:0.82rem;outline:none;min-width:160px;"></select>
+          </div>
+          <div>
+            <label style="font-size:0.72rem;color:var(--text-muted);display:block;margin-bottom:2px;">Voice</label>
+            <select id="mf-voice" style="background:var(--bg-elevated);color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-sm);padding:5px 10px;font-size:0.82rem;outline:none;min-width:140px;"></select>
+          </div>
+          <div>
+            <label style="font-size:0.72rem;color:var(--text-muted);display:block;margin-bottom:2px;">Episode Filter</label>
+            <input id="mf-episodes" type="text" placeholder="e.g. 1,3,5" style="background:var(--bg-elevated);color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-sm);padding:5px 10px;font-size:0.82rem;width:120px;">
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;padding-bottom:2px;">
+            <input id="mf-no-video" type="checkbox" style="cursor:pointer;">
+            <label for="mf-no-video" style="font-size:0.82rem;color:var(--text-secondary);cursor:pointer;">Frames + audio only (no video)</label>
+          </div>
+        </div>
+        <div class="btn-group" style="align-items:center;">
+          <button class="btn btn-primary" onclick="mfRun()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            Start
+          </button>
+          <button class="btn btn-danger" onclick="mfStop()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/></svg>
+            Stop
+          </button>
+          <span id="mf-status-badge" style="margin-left:8px;"></span>
+        </div>
+      </div>
+
+      <!-- Episodes list -->
+      <div style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <h2 style="font-size:1.1rem;font-weight:700;">Generated Episodes</h2>
+          <p style="color:var(--text-secondary);font-size:0.8rem;margin-top:2px;">Episodes produced by MiroFish</p>
+        </div>
+        <button class="btn" onclick="mfLoadEpisodes()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          Refresh
+        </button>
+      </div>
+      <div id="mf-episodes-list"></div>
+
+      <!-- Logs -->
+      <details style="margin-top:16px;">
+        <summary style="cursor:pointer;font-size:0.9rem;font-weight:600;color:var(--text-secondary);padding:8px 0;">Log Output</summary>
+        <div id="mf-logs" class="log-box" style="margin-top:8px;">Waiting for logs...</div>
+      </details>
+    </div>
+
+    <!-- ═══ SCRIPTGEN ═══ -->
+    <div id="page-scriptgen" class="page">
+      <div class="page-header">
+        <h1>Script Generator</h1>
+        <p>Auto-generate 20-ep manifest from a single title — outline → bible → enrich → manifest</p>
+      </div>
+
+      <!-- Full Pipeline -->
+      <div class="card" style="margin-bottom:16px;border-left:3px solid var(--accent);">
+        <div style="font-weight:600;margin-bottom:10px;">🪄 Full Pipeline (One-Click)</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+          <div>
+            <label style="font-size:0.8rem;color:var(--text-secondary);display:block;margin-bottom:4px;">Series ID *</label>
+            <input id="fp-series-id" type="text" placeholder="13_mingchao" style="width:100%;background:var(--bg-primary);border:1px solid var(--border);color:var(--text-primary);padding:8px 12px;border-radius:var(--radius-sm);font-size:0.9rem;">
+          </div>
+          <div>
+            <label style="font-size:0.8rem;color:var(--text-secondary);display:block;margin-bottom:4px;">Topic *</label>
+            <input id="fp-topic" type="text" placeholder="朱元璋没有杀功臣" style="width:100%;background:var(--bg-primary);border:1px solid var(--border);color:var(--text-primary);padding:8px 12px;border-radius:var(--radius-sm);font-size:0.9rem;">
+          </div>
+          <div>
+            <label style="font-size:0.8rem;color:var(--text-secondary);display:block;margin-bottom:4px;">Era (optional)</label>
+            <input id="fp-era" type="text" placeholder="明朝" style="width:100%;background:var(--bg-primary);border:1px solid var(--border);color:var(--text-primary);padding:8px 12px;border-radius:var(--radius-sm);font-size:0.9rem;">
+          </div>
+          <div style="display:flex;gap:10px;">
+            <div style="flex:1;">
+              <label style="font-size:0.8rem;color:var(--text-secondary);display:block;margin-bottom:4px;">Characters</label>
+              <input id="fp-characters" type="number" value="10" min="5" max="15" style="width:100%;background:var(--bg-primary);border:1px solid var(--border);color:var(--text-primary);padding:8px 12px;border-radius:var(--radius-sm);font-size:0.9rem;">
+            </div>
+            <div style="flex:1;">
+              <label style="font-size:0.8rem;color:var(--text-secondary);display:block;margin-bottom:4px;">Episodes</label>
+              <input id="fp-episodes" type="number" value="20" min="10" max="30" style="width:100%;background:var(--bg-primary);border:1px solid var(--border);color:var(--text-primary);padding:8px 12px;border-radius:var(--radius-sm);font-size:0.9rem;">
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;">
+          <button class="btn" onclick="fpStart()" style="background:var(--accent);color:white;padding:8px 20px;">Start Pipeline</button>
+          <button class="btn" onclick="fpStop()" style="padding:8px 20px;">Stop</button>
+          <span id="fp-status" style="font-size:0.85rem;color:var(--text-secondary);"></span>
+        </div>
+        <details style="margin-top:12px;" id="fp-log-details">
+          <summary style="cursor:pointer;font-size:0.85rem;color:var(--text-secondary);">Pipeline Log</summary>
+          <div id="fp-log" class="log-box" style="margin-top:8px;max-height:400px;">No log yet</div>
+        </details>
+      </div>
+
+      <!-- Upload -->
+      <div class="card" style="margin-bottom:16px;">
+        <div style="font-weight:600;margin-bottom:10px;color:var(--text-secondary);">Upload individual file (advanced)</div>
+        <div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;">
+          <div>
+            <label style="font-size:0.8rem;color:var(--text-secondary);display:block;margin-bottom:4px;">Series ID</label>
+            <input id="sg-series-id" type="text" placeholder="12_yuefei" style="background:var(--bg-primary);border:1px solid var(--border);color:var(--text-primary);padding:8px 12px;border-radius:var(--radius-sm);width:200px;font-size:0.9rem;">
+          </div>
+          <div>
+            <label style="font-size:0.8rem;color:var(--text-secondary);display:block;margin-bottom:4px;">File (outline.json / bible.md / etc)</label>
+            <input id="sg-file" type="file" accept=".json,.md,.txt" style="background:var(--bg-primary);border:1px solid var(--border);color:var(--text-primary);padding:6px 10px;border-radius:var(--radius-sm);font-size:0.9rem;">
+          </div>
+          <button class="btn" onclick="sgUpload()" style="background:var(--accent);color:white;padding:8px 20px;">Upload</button>
+        </div>
+        <div id="sg-upload-status" style="margin-top:8px;font-size:0.85rem;color:var(--text-secondary);"></div>
+      </div>
+
+      <!-- Series list -->
+      <div id="sg-series-list" class="card">
+        <div style="color:var(--text-muted);padding:20px;text-align:center;">Loading...</div>
+      </div>
+    </div>
+
+    <!-- ═══ LOGS ═══ -->
+    <div id="page-logs" class="page" style="flex-direction:column;height:calc(100vh - 90px);">
+      <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-start;flex-shrink:0;">
+        <div>
+          <h1>Logs</h1>
+          <p>Pipeline execution log output</p>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <label style="font-size:0.8rem;color:var(--text-secondary);cursor:pointer;">
+            <input type="checkbox" id="logs-auto-refresh" checked style="margin-right:4px;accent-color:var(--accent);">自动刷新
+          </label>
+          <button class="btn" onclick="loadLogs(true)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            Refresh
+          </button>
+        </div>
+      </div>
+      <div id="logs" class="log-box" style="flex:1;max-height:none;">Loading...</div>
+    </div>
+
+  </main>
+</div>
+
+<!-- Image modal -->
+<div class="modal-overlay" id="modal" onclick="this.classList.remove('show')">
+  <img id="modal-img" src="" alt="">
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const api = async path => (await fetch(path)).json();
+
+// ── Navigation ──────────────────────────────
+document.querySelectorAll('.nav-item').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const page = btn.dataset.page;
+    document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    $('page-' + page).classList.add('active');
+
+    if (page === 'overview') loadOverview();
+    if (page === 'logs') loadLogs();
+    if (page === 'mirofish') loadMirofish();
+    if (page === 'scriptgen') sgLoadSeries();
+  });
+});
+
+function showImage(url) {
+  $('modal-img').src = url;
+  $('modal').classList.add('show');
+}
+
+// ── Helpers ─────────────────────────────────
+function statusBadgeClass(status) {
+  if (!status) return 'idle';
+  if (status === 'done' || status === 'completed') return 'done';
+  if (status === 'failed' || status === 'error') return 'failed';
+  if (status === 'partial') return 'partial';
+  if (status.startsWith('generating')) return 'generating';
+  if (status === 'running') return 'running';
+  return 'idle';
+}
+
+function statusBadgeLabel(status) {
+  if (!status) return 'Idle';
+  return status.replace(/_/g, ' ');
+}
+
+function formatSize(mb) {
+  if (mb == null) return '-';
+  return mb < 1 ? (mb * 1024).toFixed(0) + ' KB' : mb.toFixed(1) + ' MB';
+}
+
+function formatDuration(s) {
+  if (s == null) return '-';
+  if (s < 60) return s + 's';
+  if (s < 3600) return Math.floor(s / 60) + 'm ' + (s % 60) + 's';
+  return Math.floor(s / 3600) + 'h ' + Math.floor((s % 3600) / 60) + 'm';
+}
+
+// ── Overview ────────────────────────────────
+let _overviewTimer = null;
+
+async function loadOverview() {
+  try {
+    const d = await api('/api/status');
+
+    // Clock
+    $('sidebar-time').textContent = new Date(d.time).toLocaleTimeString();
+
+    // Run state
+    const rs = d.run_state;
+    if (rs && rs.status === 'running') {
+      $('ov-status').innerHTML = '<span class="badge running"><span class="badge-dot"></span>Running</span>';
+      const pct = rs.total_episodes ? Math.round((rs.completed / rs.total_episodes) * 100) : 0;
+      $('ov-run-info').innerHTML =
+        '<div style="font-weight:600;">' + (rs.series || 'Unknown series') + '</div>' +
+        '<div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;">Current: ' + (rs.current_episode || '-') + '</div>';
+      $('ov-progress').innerHTML =
+        '<div style="display:flex;justify-content:space-between;font-size:0.78rem;color:var(--text-muted);">' +
+          '<span>' + rs.completed + ' / ' + rs.total_episodes + ' episodes</span>' +
+          '<span>' + pct + '%</span>' +
+        '</div>' +
+        '<div class="progress-bar-bg"><div class="progress-bar-fill" style="width:' + pct + '%;"></div></div>' +
+        (rs.failed > 0 ? '<div style="font-size:0.75rem;color:var(--red);margin-top:4px;">' + rs.failed + ' failed</div>' : '');
+      startOverviewPolling();
+    } else if (rs && rs.status) {
+      var cls = statusBadgeClass(rs.status);
+      $('ov-status').innerHTML = '<span class="badge ' + cls + '"><span class="badge-dot"></span>' + statusBadgeLabel(rs.status) + '</span>';
+      $('ov-run-info').innerHTML = rs.series ? '<div style="font-weight:600;">' + rs.series + '</div>' : '';
+      $('ov-progress').innerHTML = rs.completed != null
+        ? '<div style="font-size:0.78rem;color:var(--text-muted);">' + rs.completed + ' / ' + rs.total_episodes + ' completed</div>'
+        : '';
+      stopOverviewPolling();
+    } else {
+      $('ov-status').innerHTML = '<span class="badge idle"><span class="badge-dot"></span>Idle</span>';
+      $('ov-run-info').innerHTML = '';
+      $('ov-progress').innerHTML = '';
+      stopOverviewPolling();
+    }
+
+    // Disk
+    const dk = d.disk;
+    const pct = dk.used_pct;
+    const barColor = pct > 90 ? 'var(--red)' : pct > 75 ? 'var(--amber)' : 'var(--accent)';
+    $('ov-disk').innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:baseline;">' +
+        '<span class="stat-value" style="font-size:1.5rem;">' + dk.used_gb + '<span style="font-size:0.8rem;color:var(--text-muted);font-weight:400;"> / ' + dk.total_gb + ' GB</span></span>' +
+        '<span style="font-size:0.85rem;color:var(--text-secondary);">' + pct + '%</span>' +
+      '</div>' +
+      '<div class="disk-bar-bg"><div class="disk-bar-fill" style="width:' + pct + '%;background:' + barColor + ';"></div></div>' +
+      '<div class="stat-sub">' + dk.free_gb + ' GB free</div>';
+
+    // Quick stats
+    $('ov-stats').innerHTML =
+      '<div class="row-list">' +
+        '<div class="row"><span class="row-label">Manifests</span><span style="font-weight:600;">' + (d.manifests || 0) + '</span></div>' +
+        '<div class="row"><span class="row-label">Episodes</span><span style="font-weight:600;">' + (d.episodes || 0) + '</span></div>' +
+      '</div>';
+
+  } catch (e) {
+    console.error('loadOverview error:', e);
+  }
+
+  // Load recent episodes
+  loadOverviewEpisodes();
+}
+
+async function loadOverviewEpisodes() {
+  // 有展开的 episode 时跳过重建表格，防止自动关闭
+  if (_expandedEpId) return;
+  try {
+    const d = await api('/api/mirofish/episodes');
+    const eps = d.episodes || [];
+    if (!eps.length) {
+      $('ov-episodes').innerHTML = '<div class="empty">No episodes yet. Upload a manifest and run generation.</div>';
+      return;
+    }
+    var html = '<table class="ep-table"><thead><tr>' +
+      '<th>ID</th><th>Title</th><th>Status</th><th>Size</th><th>Duration</th>' +
+      '</tr></thead><tbody>';
+    eps.forEach(function(ep) {
+      var cls = statusBadgeClass(ep.status);
+      html += '<tr class="clickable" onclick="toggleEpDetail(\'' + ep.id + '\', this)">' +
+        '<td style="font-family:var(--font-mono);font-size:0.78rem;">' + ep.id + '</td>' +
+        '<td style="font-weight:500;">' + (ep.title || '-') + '</td>' +
+        '<td><span class="badge ' + cls + '"><span class="badge-dot"></span>' + statusBadgeLabel(ep.status) + '</span></td>' +
+        '<td style="color:var(--text-muted);">' + formatSize(ep.size_mb || ep.video_size_mb) + '</td>' +
+        '<td style="color:var(--text-muted);">' + formatDuration(ep.duration_s) + '</td>' +
+      '</tr>' +
+      '<tr id="ep-detail-row-' + ep.id + '" style="display:none;"><td colspan="5" style="padding:0;">' +
+        '<div class="ep-detail" id="ep-detail-' + ep.id + '"><span class="spinner"></span> Loading media...</div>' +
+      '</td></tr>';
+    });
+    html += '</tbody></table>';
+    $('ov-episodes').innerHTML = html;
+  } catch (e) {
+    $('ov-episodes').innerHTML = '<div class="empty">Failed to load episodes</div>';
+  }
+}
+
+async function toggleEpDetail(epId, rowEl) {
+  var detailRow = $('ep-detail-row-' + epId);
+  var detailDiv = $('ep-detail-' + epId);
+  if (!detailRow) return;
+
+  if (detailRow.style.display === 'none') {
+    _expandedEpId = epId;
+    detailRow.style.display = '';
+    detailDiv.classList.add('show');
+    // Load media
+    try {
+      var d = await api('/api/mirofish/episodes/' + epId + '/media');
+      var files = d.files || [];
+      if (!files.length) {
+        detailDiv.innerHTML = '<div style="color:var(--text-muted);font-size:0.82rem;">No media files found</div>';
+        return;
+      }
+
+      var slides = files.filter(f => f.category === 'slide');
+      var audio = files.filter(f => f.category === 'audio');
+      var video = files.filter(f => f.category === 'video');
+      var subs = files.filter(f => f.category === 'subtitle');
+
+      var html = '';
+
+      if (video.length) {
+        html += '<div style="font-size:0.72rem;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);margin-bottom:6px;">Video</div>';
+        html += '<div class="ep-media-grid" style="grid-template-columns:repeat(auto-fill, minmax(280px, 1fr));">';
+        video.forEach(function(f) {
+          html += '<div class="ep-media-item">' +
+            '<video controls preload="metadata" style="width:100%;"><source src="' + f.url + '" type="video/mp4"></video>' +
+            '<div>' + f.name + ' (' + (f.size_kb / 1024).toFixed(1) + ' MB) <a href="' + f.url + '" download>Download</a></div>' +
+          '</div>';
+        });
+        html += '</div>';
+      }
+
+      if (slides.length) {
+        html += '<div style="font-size:0.72rem;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);margin:10px 0 6px;">Slides (' + slides.length + ')</div>';
+        html += '<div class="ep-media-grid">';
+        slides.forEach(function(f) {
+          html += '<div class="ep-media-item">' +
+            '<img src="' + f.url + '" loading="lazy" onclick="showImage(\'' + f.url + '\')" style="cursor:pointer;">' +
+            '<div>' + f.name + '</div>' +
+          '</div>';
+        });
+        html += '</div>';
+      }
+
+      if (audio.length) {
+        html += '<div style="font-size:0.72rem;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);margin:10px 0 6px;">Audio</div>';
+        audio.forEach(function(f) {
+          html += '<div style="margin-bottom:6px;"><audio controls preload="metadata" style="height:28px;"><source src="' + f.url + '"></audio>' +
+            '<span style="font-size:0.72rem;color:var(--text-muted);margin-left:8px;">' + f.name + '</span></div>';
+        });
+      }
+
+      if (subs.length) {
+        html += '<div style="font-size:0.72rem;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);margin:10px 0 6px;">Subtitles</div>';
+        subs.forEach(function(f) {
+          html += '<div style="font-size:0.78rem;color:var(--text-secondary);margin-bottom:4px;">' + f.name + ' <a href="' + f.url + '" download style="color:var(--accent);text-decoration:none;font-size:0.72rem;">Download</a></div>';
+        });
+      }
+
+      detailDiv.innerHTML = html;
+    } catch (e) {
+      detailDiv.innerHTML = '<div style="color:var(--red);font-size:0.82rem;">Failed to load media: ' + e.message + '</div>';
+    }
+  } else {
+    _expandedEpId = null;
+    detailRow.style.display = 'none';
+    detailDiv.classList.remove('show');
+  }
+}
+
+var _expandedEpId = null;  // 追踪展开的 episode，防止刷新关闭
+
+function startOverviewPolling() {
+  if (_overviewTimer) return;
+  _overviewTimer = setInterval(function() {
+    if ($('page-overview').classList.contains('active')) loadOverview();
+  }, 10000);
+}
+
+function stopOverviewPolling() {
+  if (_overviewTimer) { clearInterval(_overviewTimer); _overviewTimer = null; }
+}
+
+// ── Logs ────────────────────────────────────
+async function loadLogs(forceScroll) {
+  try {
+    const d = await api('/api/logs?lines=500');
+    var el = $('logs');
+    // Check if user scrolled up (not at bottom)
+    var wasAtBottom = (el.scrollHeight - el.scrollTop - el.clientHeight) < 50;
+    el.textContent = d.lines.join('\n');
+    // Only auto-scroll if user was already at bottom or manually clicked refresh
+    if (wasAtBottom || forceScroll) el.scrollTop = el.scrollHeight;
+  } catch (e) {
+    $('logs').textContent = 'Failed to load logs.';
+  }
+}
+
+// ── MiroFish ───────────────────────────────────
+let mfRunning = false;
+let mfLogTimer = null;
+
+async function loadMirofish() {
+  mfLoadManifests();
+  mfLoadVoices();
+  mfLoadEpisodes();
+  mfLoadStatus();
+  mfLoadLogs();
+}
+
+async function mfLoadManifests() {
+  try {
+    const d = await api('/api/mirofish/manifests');
+    const sel = $('mf-manifest');
+    sel.innerHTML = '';
+    (d.manifests || []).forEach(m => {
+      const o = document.createElement('option');
+      o.value = m.path || m.filename || '';
+      o.textContent = (m.series || m.filename || '?') + ' (' + (m.episodes || 0) + ' ep)';
+      sel.appendChild(o);
+    });
+  } catch (e) { console.error('mfLoadManifests:', e); }
+}
+
+async function mfLoadVoices() {
+  try {
+    const d = await api('/api/mirofish/voices');
+    const sel = $('mf-voice');
+    sel.innerHTML = '';
+    const def = document.createElement('option');
+    def.value = '';
+    def.textContent = 'Use manifest config (recommended)';
+    sel.appendChild(def);
+    (d.voices || []).forEach(v => {
+      const o = document.createElement('option');
+      o.value = v.id || v.value || v;
+      o.textContent = v.label || v.name || v.id || v;
+      sel.appendChild(o);
+    });
+  } catch (e) { console.error('mfLoadVoices:', e); }
+}
+
+async function mfLoadEpisodes() {
+  try {
+    const d = await api('/api/mirofish/episodes');
+    const list = $('mf-episodes-list');
+    const eps = d.episodes || [];
+    if (!eps.length) {
+      list.innerHTML = '<div class="card" style="text-align:center;color:var(--text-muted);padding:32px;">No generated episodes yet</div>';
+      return;
+    }
+    list.innerHTML = eps.map(function(ep) {
+      var cls = statusBadgeClass(ep.status);
+      var statusHtml = '<span class="badge ' + cls + '" style="font-size:0.65rem;padding:2px 8px;"><span class="badge-dot"></span>' + statusBadgeLabel(ep.status) + '</span>';
+      var sizeInfo = ep.size_mb || ep.video_size_mb ? ' / ' + formatSize(ep.size_mb || ep.video_size_mb) : '';
+      var durInfo = ep.duration_s ? ' / ' + formatDuration(ep.duration_s) : '';
+      var errorHtml = ep.error ? '<div style="font-size:0.78rem;color:var(--red);margin-top:6px;">Error: ' + ep.error + '</div>' : '';
+
+      var video = ep.has_video && ep.video_url
+        ? '<video controls preload="none" style="width:100%;max-width:480px;border-radius:var(--radius-sm);margin-top:10px;"><source src="' + ep.video_url + '" type="video/mp4"></video>'
+        : '';
+      var dl = ep.has_video && ep.video_url
+        ? '<a href="' + ep.video_url + '" download class="btn" style="font-size:0.75rem;">Download</a>'
+        : '';
+
+      return '<div class="card" style="margin-bottom:12px;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:flex-start;">' +
+          '<div>' +
+            '<strong style="font-size:0.95rem;">' + (ep.title || ep.id || 'Untitled') + '</strong>' +
+            ' ' + statusHtml +
+            '<div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;">' + ep.id + sizeInfo + durInfo + '</div>' +
+          '</div>' +
+          dl +
+        '</div>' +
+        errorHtml +
+        video +
+      '</div>';
+    }).join('');
+  } catch (e) {
+    $('mf-episodes-list').innerHTML = '<div class="card" style="color:var(--text-muted);">Load failed: ' + e.message + '</div>';
+  }
+}
+
+async function mfLoadStatus() {
+  try {
+    const d = await api('/api/mirofish/status');
+    const state = d.status || d.state || 'idle';
+    mfRunning = (state === 'running');
+    const badge = $('mf-status-badge');
+    if (state === 'running') {
+      badge.innerHTML = '<span class="badge running"><span class="badge-dot"></span>Running</span>';
+      mfStartLogPolling();
+    } else if (state === 'done' || state === 'completed') {
+      badge.innerHTML = '<span class="badge done"><span class="badge-dot"></span>Done</span>';
+      mfStopLogPolling();
+    } else if (state === 'failed' || state === 'error') {
+      badge.innerHTML = '<span class="badge failed"><span class="badge-dot"></span>Failed</span>';
+      mfStopLogPolling();
+    } else {
+      badge.innerHTML = '<span class="badge idle"><span class="badge-dot"></span>Idle</span>';
+      mfStopLogPolling();
+    }
+  } catch (e) { console.error('mfLoadStatus:', e); }
+}
+
+async function mfLoadLogs() {
+  try {
+    const d = await api('/api/mirofish/logs');
+    const text = d.logs || d.text || d.content || '';
+    $('mf-logs').textContent = text || 'No logs yet';
+    $('mf-logs').scrollTop = $('mf-logs').scrollHeight;
+  } catch (e) { console.error('mfLoadLogs:', e); }
+}
+
+function mfStartLogPolling() {
+  if (mfLogTimer) return;
+  mfLogTimer = setInterval(() => {
+    if ($('page-mirofish').classList.contains('active')) {
+      mfLoadLogs();
+      mfLoadStatus();
+    }
+  }, 3000);
+}
+
+function mfStopLogPolling() {
+  if (mfLogTimer) { clearInterval(mfLogTimer); mfLogTimer = null; }
+}
+
+async function mfUploadBundle() {
+  const simInput = $('mf-upload-sim');
+  const manInput = $('mf-upload-manifest');
+  const status = $('mf-upload-status');
+
+  if (!manInput.files.length) {
+    status.textContent = 'Please select a manifest file';
+    status.style.color = 'var(--red)';
+    return;
+  }
+
+  const fd = new FormData();
+  if (simInput.files.length) {
+    fd.append('simulation', simInput.files[0]);
+  }
+  fd.append('manifest', manInput.files[0]);
+
+  status.textContent = 'Uploading...';
+  status.style.color = 'var(--text-muted)';
+  try {
+    const r = await fetch('/api/mirofish/upload', { method: 'POST', body: fd });
+    const d = await r.json();
+    if (r.ok) {
+      const sim = d.simulation || {};
+      const man = d.manifest || {};
+      const simText = typeof sim === 'object' && sim.agents ? sim.agents + ' agents, ' + sim.posts + ' posts, ' : '';
+      status.textContent = 'Upload OK: ' + simText + (man.episodes || '?') + ' episodes — ' + (man.series || '');
+      status.style.color = 'var(--green)';
+      simInput.value = '';
+      manInput.value = '';
+      mfLoadManifests();
+    } else {
+      status.textContent = d.detail || d.error || 'Upload failed';
+      status.style.color = 'var(--red)';
+    }
+  } catch (e) {
+    status.textContent = 'Upload failed: ' + e.message;
+    status.style.color = 'var(--red)';
+  }
+}
+
+async function mfRun() {
+  const params = new URLSearchParams();
+  params.set('manifest', $('mf-manifest').value);
+  if ($('mf-voice').value) params.set('voice', $('mf-voice').value);
+  if ($('mf-episodes').value) params.set('episodes', $('mf-episodes').value);
+  if ($('mf-no-video').checked) params.set('no_video', 'true');
+  try {
+    const r = await fetch('/api/mirofish/run?' + params.toString(), { method: 'POST' });
+    const d = await r.json();
+    if (!r.ok) { alert(d.detail || d.error || 'Start failed'); return; }
+    mfLoadStatus();
+    mfStartLogPolling();
+  } catch (e) { alert('Start failed: ' + e.message); }
+}
+
+async function mfStop() {
+  try {
+    await fetch('/api/mirofish/stop', { method: 'POST' });
+    mfLoadStatus();
+  } catch (e) { alert('Stop failed: ' + e.message); }
+}
+
+// ── Scriptgen ────────────────────────────────
+
+async function sgLoadSeries() {
+  const el = $('sg-series-list');
+  try {
+    const d = await api('/api/scriptgen/series');
+    if (!d.series || d.series.length === 0) {
+      el.innerHTML = '<div style="color:var(--text-muted);padding:20px;text-align:center;">No series yet. Upload an outline to get started.</div>';
+      return;
+    }
+    let html = '<table style="width:100%;border-collapse:collapse;">';
+    html += '<tr style="border-bottom:1px solid var(--border);"><th style="text-align:left;padding:10px;color:var(--text-secondary);font-size:0.8rem;">Series</th><th style="text-align:left;padding:10px;color:var(--text-secondary);font-size:0.8rem;">Files</th><th style="text-align:left;padding:10px;color:var(--text-secondary);font-size:0.8rem;">Path</th></tr>';
+    d.series.forEach(s => {
+      const files = s.files.map(f => {
+        const color = f.endsWith('.json') ? 'var(--cyan)' : f.endsWith('.md') ? 'var(--green)' : 'var(--text-secondary)';
+        return '<span style="background:var(--bg-primary);padding:2px 8px;border-radius:4px;font-size:0.8rem;color:' + color + ';">' + f + '</span>';
+      }).join(' ');
+      html += '<tr style="border-bottom:1px solid var(--border-subtle);">';
+      html += '<td style="padding:10px;font-weight:600;">' + s.id + '</td>';
+      html += '<td style="padding:10px;">' + files + '</td>';
+      html += '<td style="padding:10px;font-family:var(--font-mono);font-size:0.8rem;color:var(--text-muted);">/app/data/scriptgen/' + s.id + '/</td>';
+      html += '</tr>';
+    });
+    html += '</table>';
+    el.innerHTML = html;
+  } catch (e) {
+    el.innerHTML = '<div style="color:var(--red);padding:20px;">Load failed: ' + e.message + '</div>';
+  }
+}
+
+// Full pipeline
+let fpPollInterval = null;
+
+async function fpStart() {
+  const seriesId = $('fp-series-id').value.trim();
+  const topic = $('fp-topic').value.trim();
+  const era = $('fp-era').value.trim();
+  const characters = $('fp-characters').value || 10;
+  const episodes = $('fp-episodes').value || 20;
+  const status = $('fp-status');
+
+  if (!seriesId || !topic) {
+    status.textContent = '请填 Series ID 和 Topic';
+    status.style.color = 'var(--amber)';
+    return;
+  }
+
+  const form = new FormData();
+  form.append('topic', topic);
+  form.append('era', era);
+  form.append('characters', characters);
+  form.append('episodes', episodes);
+
+  status.textContent = 'Starting...';
+  status.style.color = 'var(--text-secondary)';
+
+  try {
+    const r = await fetch('/api/scriptgen/run_pipeline/' + encodeURIComponent(seriesId), {
+      method: 'POST', body: form,
+    });
+    const d = await r.json();
+    if (!r.ok) {
+      status.textContent = 'Failed: ' + (d.detail || 'error');
+      status.style.color = 'var(--red)';
+      return;
+    }
+    status.textContent = 'Running (PID ' + d.pid + ')';
+    status.style.color = 'var(--green)';
+    $('fp-log-details').open = true;
+    fpStartPolling(seriesId);
+    sgLoadSeries();
+  } catch (e) {
+    status.textContent = 'Error: ' + e.message;
+    status.style.color = 'var(--red)';
+  }
+}
+
+async function fpStop() {
+  const seriesId = $('fp-series-id').value.trim();
+  if (!seriesId) return;
+  try {
+    const r = await fetch('/api/scriptgen/pipeline_stop/' + encodeURIComponent(seriesId), { method: 'POST' });
+    const d = await r.json();
+    $('fp-status').textContent = d.ok ? 'Stopped' : ('Stop failed: ' + (d.error || ''));
+    fpStopPolling();
+  } catch (e) {
+    $('fp-status').textContent = 'Error: ' + e.message;
+  }
+}
+
+function fpStartPolling(seriesId) {
+  fpStopPolling();
+  fpPollInterval = setInterval(() => fpLoadLog(seriesId), 3000);
+  fpLoadLog(seriesId);
+}
+
+function fpStopPolling() {
+  if (fpPollInterval) { clearInterval(fpPollInterval); fpPollInterval = null; }
+}
+
+async function fpLoadLog(seriesId) {
+  try {
+    const d = await api('/api/scriptgen/pipeline_log/' + encodeURIComponent(seriesId) + '?lines=80');
+    const logEl = $('fp-log');
+    logEl.textContent = (d.lines || []).join('\n') || 'No log yet';
+    logEl.scrollTop = logEl.scrollHeight;
+
+    const status = $('fp-status');
+    if (d.running) {
+      status.textContent = 'Running — stage: ' + (d.stage || '?');
+      status.style.color = 'var(--green)';
+    } else {
+      const done = d.lines && d.lines.some(l => l.includes('Pipeline DONE'));
+      if (done) {
+        status.textContent = 'Completed ✓';
+        status.style.color = 'var(--green)';
+      } else if (d.total > 0) {
+        status.textContent = 'Stopped (stage: ' + (d.stage || '?') + ')';
+        status.style.color = 'var(--amber)';
+      }
+      fpStopPolling();
+    }
+  } catch (e) {
+    console.error('fpLoadLog:', e);
+  }
+}
+
+async function sgUpload() {
+  const seriesId = $('sg-series-id').value.trim();
+  const fileInput = $('sg-file');
+  const status = $('sg-upload-status');
+  if (!seriesId) { status.textContent = 'Enter series ID'; status.style.color = 'var(--amber)'; return; }
+  if (!fileInput.files.length) { status.textContent = 'Select a file'; status.style.color = 'var(--amber)'; return; }
+
+  const file = fileInput.files[0];
+  const form = new FormData();
+  form.append('file', file);
+  status.textContent = 'Uploading ' + file.name + '...';
+  status.style.color = 'var(--text-secondary)';
+
+  try {
+    const r = await fetch('/api/scriptgen/upload/' + encodeURIComponent(seriesId), { method: 'POST', body: form });
+    const d = await r.json();
+    if (!r.ok) { status.textContent = 'Failed: ' + (d.detail || 'error'); status.style.color = 'var(--red)'; return; }
+    status.textContent = 'Uploaded: ' + d.path + ' (' + d.size + ' bytes)';
+    status.style.color = 'var(--green)';
+    fileInput.value = '';
+    sgLoadSeries();
+  } catch (e) {
+    status.textContent = 'Upload failed: ' + e.message;
+    status.style.color = 'var(--red)';
+  }
+}
+
+// ── Init ────────────────────────────────────
+loadOverview();
+setInterval(function() {
+  // Keep clock ticking even when not on overview
+  if (!$('page-overview').classList.contains('active')) {
+    api('/api/status').then(function(d) {
+      $('sidebar-time').textContent = new Date(d.time).toLocaleTimeString();
+    }).catch(function(){});
+  }
+  if ($('page-logs').classList.contains('active') && $('logs-auto-refresh').checked) loadLogs();
+  if ($('page-mirofish').classList.contains('active') && mfRunning) { mfLoadLogs(); mfLoadStatus(); }
+}, 5000);
+</script>
+</body>
+</html>

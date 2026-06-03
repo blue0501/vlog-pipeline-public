@@ -1,0 +1,13 @@
+{
+  "description": "Example voice sample catalog. Copy to voice_samples_catalog.json for local experiments.",
+  "samples": [
+    {
+      "file": "voice_samples/example.mp3",
+      "engine": "example-tts",
+      "voice_id": "example_voice",
+      "emotion": "calm",
+      "pitch": 0,
+      "note": "Replace with local samples you are licensed to use."
+    }
+  ]
+}

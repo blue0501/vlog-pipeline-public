@@ -1,0 +1,1 @@
+# MiroFish → vlog-pipeline integration

@@ -1,0 +1,109 @@
+name: Deploy to Alicloud
+
+on:
+  workflow_dispatch:
+
+env:
+  TERRAFORM_PATH: /home/runner/work/${{ github.event.repository.name }}/${{ github.event.repository.name }}/terraform
+
+jobs:
+  package:
+    name: Package code
+    runs-on: ubuntu-latest
+    if: ${{ vars.ENABLE_PRODUCTION_DEPLOY == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compute app checksum
+        id: app_checksum
+        run: |
+          CHECKSUM=$(find app/ Dockerfile requirements.txt -type f 2>/dev/null | sort | xargs sha256sum | sha256sum | cut -d' ' -f1)
+          echo "checksum=$CHECKSUM" >> $GITHUB_OUTPUT
+          echo "App checksum: $CHECKSUM"
+
+      - name: Package deployment artifact
+        run: |
+          mkdir deploy-package
+          cp -r app/ deploy-package/app/
+          cp Dockerfile deploy-package/
+          cp requirements.txt deploy-package/
+          cp docker-compose.yml deploy-package/
+          echo "${{ steps.app_checksum.outputs.checksum }}" > deploy-package/vlog-pipeline.checksum
+
+          # Write .env into zip (so Terraform doesn't need sensitive vars)
+          cat > deploy-package/.env << 'EOF'
+          TELEGRAM_BOT_TOKEN=${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID=${{ secrets.TELEGRAM_CHAT_ID }}
+          ZAI_API_KEY=${{ secrets.ZAI_API_KEY }}
+          MINIMAX_API_KEY=${{ secrets.MINIMAX_API_KEY }}
+          MINIMAX_AUDIO_API_KEY=${{ secrets.MINIMAX_AUDIO_API_KEY }}
+          VOLCENGINE_API_KEY=${{ secrets.VOLCENGINE_API_KEY }}
+          TG_PROXY_KEY=${{ secrets.TG_PROXY_KEY }}
+          LLM_MODEL=glm-5.1
+          EOF
+          sed -i 's/^          //' deploy-package/.env
+
+          # Write dreamina credential into zip
+          mkdir -p deploy-package/.dreamina_cli
+          echo '${{ secrets.DREAMINA_CREDENTIAL }}' > deploy-package/.dreamina_cli/credential.json
+
+          cd deploy-package && zip -r ../deploy.zip .
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: deploy
+          path: deploy.zip
+
+  deploy:
+    name: Deploy to Alicloud
+    needs: [package]
+    runs-on: ubuntu-latest
+    concurrency:
+      group: vlog-deploy
+      cancel-in-progress: false
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.10.4
+
+      - name: Download deploy.zip
+        uses: actions/download-artifact@v4
+        with:
+          name: deploy
+
+      - name: Delete Artifacts
+        uses: geekyeggo/delete-artifact@v5
+        with:
+          name: deploy
+
+      - name: Terraform Init & Apply
+        run: |
+          terraform init -reconfigure \
+            -backend-config="bucket=${TF_BACKEND_BUCKET}" \
+            -backend-config="key=${TF_BACKEND_KEY}" \
+            -backend-config="region=${TF_BACKEND_REGION}" && \
+          terraform validate && \
+          terraform apply -auto-approve
+        working-directory: ${{ env.TERRAFORM_PATH }}
+        env:
+          TF_BACKEND_BUCKET: ${{ vars.TF_BACKEND_BUCKET }}
+          TF_BACKEND_KEY: ${{ vars.TF_BACKEND_KEY }}
+          TF_BACKEND_REGION: ${{ vars.TF_BACKEND_REGION }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: us-east-1
+          TF_VAR_alicloud_access_key: ${{ secrets.ALI_CLOUD_ACCESS_KEY_ID }}
+          TF_VAR_alicloud_secret_key: ${{ secrets.ALI_CLOUD_ACCESS_KEY_SECRET }}
+          TF_VAR_ssh_private_key: ${{ secrets.ALI_CLOUD_VLOG_PEM }}
+          TF_VAR_instance_ip: ${{ vars.VLOG_INSTANCE_IP }}
+          TF_VAR_deployment_zip_path: /home/runner/work/${{ github.event.repository.name }}/${{ github.event.repository.name }}/deploy.zip
+          TF_VAR_enable_cloudflare_tunnel: true
+          TF_VAR_cloudflare_api_token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          TF_VAR_cloudflare_account_id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          TF_VAR_cloudflare_zone_id: ${{ vars.CLOUDFLARE_ZONE_ID }}
+          TF_VAR_cloudflare_domain: ${{ vars.CLOUDFLARE_DOMAIN }}

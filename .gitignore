@@ -1,0 +1,69 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
+venv/
+.venv/
+
+# Runtime data
+app/data/
+data/
+uploads/
+
+# Test outputs
+test_*/
+test_*.json
+test_multiframe_act.py
+
+# Environment
+.env
+.env.*
+!.env.example
+app/.env
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.backup
+
+# OS
+.DS_Store
+Thumbs.db
+
+*.pem
+
+# Textbooks / large PDFs
+resources/textbooks/
+resources/classics/
+
+# MiroFish simulation exports (large JSON)
+resources/mirofish/
+
+
+# Voice samples (keep locally, don't push)
+/voice_samples*/
+app/dashboard/static/voice_samples/*.mp3
+voice_samples_catalog.json
+
+.claude/
+.agents/
+.codex/
+!.codex/
+.codex/*
+!.codex/skills/
+!.codex/skills/**
+plugins/
+.mcp.json
+bili_cookies.json
+download.log
+ds_update.log
